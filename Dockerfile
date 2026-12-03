@@ -18,7 +18,7 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --system app \
     && useradd --system --gid app app \
-    && mkdir -p /app/data \
+    && mkdir -p /app/data/resumes \
     && chown -R app:app /app
 
 COPY --from=build --chown=app:app /workspace/target/homesweethomecare-backend-*.jar app.jar
@@ -26,9 +26,10 @@ COPY --from=build --chown=app:app /workspace/target/homesweethomecare-backend-*.
 EXPOSE 8080
 
 ENV DB_PATH=/app/data/collected-data.db \
+    RESUME_STORAGE_PATH=/app/data/resumes \
     PORT=8080
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
     CMD curl --fail --silent http://localhost:${PORT}/api/recaptcha/config >/dev/null || exit 1
 
-ENTRYPOINT ["sh", "-c", "mkdir -p /app/data && chown -R app:app /app/data && exec gosu app java -jar /app/app.jar"]
+ENTRYPOINT ["sh", "-c", "mkdir -p /app/data/resumes && chown -R app:app /app/data && exec gosu app java -jar /app/app.jar"]

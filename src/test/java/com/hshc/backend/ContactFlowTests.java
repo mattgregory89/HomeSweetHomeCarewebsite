@@ -5,6 +5,9 @@ import org.junit.jupiter.api.AfterEach;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.http.MediaType;
+import org.springframework.mail.MailSendException;
+import org.springframework.mail.SimpleMailMessage;
+import org.springframework.mail.javamail.JavaMailSender;
 import com.hshc.backend.collecteddata.RecaptchaService;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
@@ -17,11 +20,14 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.boot.test.mock.mockito.MockBean;
 import java.util.Map;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 import static org.hamcrest.Matchers.containsString;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -30,10 +36,14 @@ class ContactFlowTests {
     @Autowired ObjectMapper json;
     @Autowired CollectedDataRepository repository;
     @Autowired RestTemplate recaptchaRestTemplate;
+    @MockBean JavaMailSender mailSender;
     MockRestServiceServer google;
 
     @BeforeEach
-    void setupGoogle() { google = MockRestServiceServer.bindTo(recaptchaRestTemplate).build(); }
+    void setupGoogle() {
+        google = MockRestServiceServer.bindTo(recaptchaRestTemplate).build();
+        doThrow(new MailSendException("mock SMTP failure")).when(mailSender).send(any(SimpleMailMessage.class));
+    }
     @AfterEach
     void checkGoogle() { google.verify(); }
 

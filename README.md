@@ -1,6 +1,6 @@
 # HomeSweetHomeCarewebsite
 
-Responsive landing page and Spring Boot REST API with SQLite storage for care inquiries. The design uses the supplied Home Sweet Home Care logo and a navy, gold, sage, and cream palette.
+Responsive Home Sweet Home Care website and Spring Boot REST API with SQLite storage for care inquiries and employment applications. The design uses the supplied logo and a navy, gold, sage, and cream palette.
 
 ## Requirements
 
@@ -14,7 +14,7 @@ mkdir -p data
 mvn spring-boot:run
 ```
 
-Open `http://localhost:8080` to view the landing page. Inquiries are stored in `data/collected-data.db`. Confirmation emails are attempted using the configured SMTP server. If sending fails, the inquiry is still saved.
+Open `http://localhost:8080` to view the landing page. Inquiries and employment applications are stored in `data/collected-data.db`; private resumes are stored in `data/resumes/`. Email delivery is attempted using configured SMTP. If delivery fails, the submission remains saved.
 
 Edit `index.html`, `styles.css`, and `script.js` in the project root. Maven packages these files and `assets/` as Spring Boot static resources. Restart the app after editing to copy updated assets. The root `index.html` is the only homepage source; supporting pages live in `src/main/resources/static/`. Opening the HTML directly supports a visual preview, but form submissions require the running backend.
 
@@ -28,7 +28,8 @@ Submission lists are available only through `GET /api/admin/collected-data` with
 - `/scheduling.html` - scheduling information
 - `/services.html` - services offered
 - `/faq.html` - frequently asked questions
-- `/admin.html` - admin view for contact submissions
+- `/careers` and `/careers.html` - careers information and employment application
+- `/admin.html` - admin views for contact submissions and employment applications
 
 ## API Endpoints
 
@@ -58,6 +59,20 @@ Submissions require a valid reCAPTCHA response, and email validity is checked be
 
 Required header: `X-Admin-Key`
 
+### Employment applications
+
+- `POST /api/employment/apply` accepts `multipart/form-data` application fields, a required `recaptchaToken`, and an optional `resume` file. A successful response contains only an application reference and a confirmation message.
+- `GET /api/admin/employment` lists applications; optional `status` and `q` query parameters filter results.
+- `GET /api/admin/employment/{id}` returns application details.
+- `PATCH /api/admin/employment/{id}/status` accepts `{"status":"REVIEWED"}`. Allowed statuses: `NEW`, `REVIEWED`, `INTERVIEW_SCHEDULED`, `HIRED`, `NOT_SELECTED`, and `WITHDRAWN`.
+- `GET /api/admin/employment/{id}/resume` downloads an attached resume as a private attachment.
+
+All employment administration endpoints require the `X-Admin-Key` header and return no-store responses. The key must be configured server-side as `ADMIN_API_KEY`; the admin page asks for it at runtime and does not put it in a URL or browser storage. The existing single shared-key approach has no user accounts or per-person audit trail, so restrict and rotate the key and use HTTPS.
+
+Resume uploads are optional and limited to 5 MB, PDF or DOCX. The server verifies the PDF structure using PDFBox and checks DOCX ZIP/XML structure, bounds unpacked data, rejects path traversal, and blocks common active-content constructs. Resume storage uses generated UUID filenames and is outside static resources. The applicant's original filename is metadata only. Files are downloaded only after admin authentication with attachment and `nosniff` headers.
+
+Validation is not antivirus scanning and cannot guarantee a resume is malware-free. Uploaded files should only be opened by authorized personnel using current, protected software. Application-level resume encryption and malware scanning are not implemented.
+
 ## Configuration
 
 Set these environment variables for production:
@@ -72,8 +87,32 @@ Set these environment variables for production:
 - `MAIL_SMTP_STARTTLS`
 - `RECAPTCHA_SITE_KEY`
 - `RECAPTCHA_SECRET_KEY`
+- `MAIL_NOTIFICATION_ADDRESSES` (comma-separated business notification recipients; leave empty to disable these notifications)
+- `RESUME_STORAGE_PATH` (defaults to `data/resumes`; use `/app/data/resumes` with the production volume)
 
 If SMTP is unavailable, submissions are still saved and the API reports that confirmation email sending failed.
+
+Employment submission sends a brief confirmation to the applicant and a limited notification (reference, name, position, and timestamp) to `MAIL_NOTIFICATION_ADDRESSES`. Resume files are not attached to emails. A delivery failure does not invalidate a successfully stored application.
+
+## Local development and tests
+
+Run locally with the default isolated development paths:
+
+```bash
+mkdir -p data/resumes
+mvn spring-boot:run
+```
+
+Set the environment variables above for reCAPTCHA and SMTP as needed. Do not copy production secrets into a local `.env` or test configuration. The application adds an `employment_applications` table through Hibernate's additive `ddl-auto=update`; existing `collected_data` records are not rewritten. Tests use an in-memory SQLite database, temporary resume directories, mocked SMTP, and a mocked reCAPTCHA HTTP endpoint.
+
+Run all tests and create the packaged application:
+
+```bash
+mvn clean test
+mvn clean package
+```
+
+The package includes the careers HTML, CSS, and JavaScript from `src/main/resources/static/`.
 
 ## Live deployment safety notes
 
@@ -113,6 +152,7 @@ docker compose up --build
 ```
 
 Open `http://localhost:8080`. Docker Compose persists the SQLite database in the `hshc-data` volume.
+The same `/app/data` volume also holds `/app/data/resumes/`; the runtime creates and assigns that directory to its unprivileged `app` user. Configure `RESUME_STORAGE_PATH=/app/data/resumes` when deploying on Railway or another host with this volume mounted.
 
 Build and run without Compose:
 
@@ -137,3 +177,24 @@ docker push <account-id>.dkr.ecr.<region>.amazonaws.com/homesweethomecare:latest
 Configure ECS or App Runner with container port `8080`, environment `PORT=8080`, and `DB_PATH=/app/data/collected-data.db`. Mount persistent storage or use a managed database for production; SQLite data in a container filesystem is otherwise ephemeral. Amazon EFS can persist SQLite for ECS tasks, but concurrent writers and load-balanced replicas must be avoided. An external relational database is safer for horizontal scaling.
 
 Health check: `GET /api/recaptcha/config` on port `8080`.
+
+## Railway production requirements
+
+Mount the production persistent volume at `/app/data` and configure:
+
+- `DB_PATH=/app/data/collected-data.db`
+- `RESUME_STORAGE_PATH=/app/data/resumes`
+- `ADMIN_API_KEY` with a strong random secret
+- `MAIL_NOTIFICATION_ADDRESSES` with the approved notification recipient(s)
+- Existing `MAIL_*` and `RECAPTCHA_*` settings
+- Preserve the existing `JAVA_TOOL_OPTIONS=-Djava.net.preferIPv4Stack=true` SMTP connectivity setting
+
+Do not deploy until the owner has confirmed the notification recipients and privacy/retention policy. The application does not modify DNS or platform settings.
+
+## Applicant privacy, retention, and backups
+
+The form collects contact details, location, employment preferences, availability, qualifications, experience, the applicant's statements, acknowledgment, and optional resume metadata/file. This information is used to consider the applicant for employment and contact them about opportunities. Administrative APIs restrict application details and resume downloads to requests with the configured admin key; public submission responses contain only a reference. The privacy notice asks applicants not to submit Social Security numbers, medical records, driver's license numbers, citizenship documents, or other sensitive identification data.
+
+Before production use, the business should approve a written retention schedule with qualified employment-records counsel, including any rules applicable to records for applicants who are not hired. A recommended operational process is to review applications periodically, retain records only for the approved period, delete the corresponding database record and resume together when eligible, and account for copies in backups. Restrict backup access and test restoration. Back up `collected-data.db` and `resumes/` from the same `/app/data` volume as a coordinated set; restoring only one can leave resume references without their files or files without records. Backups and local databases/resumes are excluded from Git and Docker build context.
+
+No retention interval, deletion guarantee, legal-compliance certification, application-level encryption, or malware scanning is provided by this feature. Confirm the storage provider's encryption and backup behavior separately. Maintain a documented procedure for authorized access, key rotation, retention, deletion, and incident response.

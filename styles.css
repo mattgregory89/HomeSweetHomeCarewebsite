@@ -408,6 +408,23 @@ nav>a:not(.button):hover {
   grid-template-columns:1fr 1fr;
   gap:110px;
 }
+.careers-invite {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:40px;
+  padding:55px 64px;
+  background:#f0f0e8;
+  border:1px solid #e5e5d9;
+  border-radius:8px;
+}
+.careers-invite h2 {
+  margin-bottom:16px;
+}
+.careers-invite p:not(.eyebrow) {
+  max-width:620px;
+  margin-bottom:0;
+}
 .approach-intro>p:not(.eyebrow) {
   font-size:14px;
   max-width:390px;
@@ -692,6 +709,9 @@ footer p,footer>span {
   .approach {
     gap:55px;
   }
+  .careers-invite {
+    padding:38px;
+  }
   .contact-section {
     width:100%;
     padding-inline:32px;
@@ -713,6 +733,12 @@ footer p,footer>span {
   }
   .section-space {
     padding-block:60px;
+  }
+  .careers-invite {
+    flex-direction:column;
+    align-items:flex-start;
+    padding:30px 24px;
+    gap:25px;
   }
   .site-header {
     padding:12px 20px;

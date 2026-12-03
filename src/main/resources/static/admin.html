@@ -40,6 +40,35 @@
           </thead>
           <tbody></tbody>
         </table>
+        <section class="employment-admin" aria-labelledby="employment-admin-heading">
+          <h2 id="employment-admin-heading">Employment Applications</h2>
+          <p>Use your administrator key to review application information and resumes.</p>
+          <form id="employment-admin-form">
+            <label for="employment-admin-key">Admin API Key</label>
+            <input id="employment-admin-key" name="adminKey" type="password" autocomplete="current-password" required />
+            <label for="employment-search">Search applications</label>
+            <input id="employment-search" type="search" maxlength="200" placeholder="Reference, name, email, or position" />
+            <label for="employment-status-filter">Filter by status</label>
+            <select id="employment-status-filter">
+              <option value="">All statuses</option>
+              <option>NEW</option>
+              <option>REVIEWED</option>
+              <option>INTERVIEW_SCHEDULED</option>
+              <option>HIRED</option>
+              <option>NOT_SELECTED</option>
+              <option>WITHDRAWN</option>
+            </select>
+            <button type="submit">Load Applications</button>
+            <p id="employment-admin-status" class="status" role="status" aria-live="polite"></p>
+          </form>
+          <div class="table-scroll">
+            <table id="employment-results-table" hidden>
+              <thead><tr><th>Submitted</th><th>Reference</th><th>Applicant</th><th>Position</th><th>Status</th><th>Resume</th><th>Details</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <article id="employment-details" class="employment-details" hidden aria-live="polite"></article>
+        </section>
       </section>
     </main>
 
@@ -94,5 +123,6 @@
         }
       });
     </script>
+    <script src="/employment-admin.js" defer></script>
   </body>
 </html>

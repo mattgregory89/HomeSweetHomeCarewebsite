@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#083e59" />
+  <meta name="description" content="Explore caregiving opportunities with Home Sweet Home Care in Delaware and submit an employment application." />
+  <title>Careers | Home Sweet Home Care</title>
+  <link rel="icon" href="/assets/home-sweet-home-logo.png" />
+  <link rel="stylesheet" href="/styles.css" />
+  <link rel="stylesheet" href="/careers.css" />
+  <script src="/careers.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div class="announcement">Rooted in Delaware. <span>Centered on you.</span> <span class="tiny-heart" aria-hidden="true">♡</span></div>
+  <header class="site-header">
+    <a class="brand" href="/" aria-label="Home Sweet Home Care home"><img src="/assets/home-sweet-home-logo.png" alt="" width="64" height="64" /><span>Home Sweet Home <b>CARE · DELAWARE</b></span></a>
+    <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="navigation">Menu <span aria-hidden="true">☰</span></button>
+    <nav id="navigation" aria-label="Main navigation"><a href="/#care">Our care</a><a href="/#approach">Our approach</a><a href="/#questions">Questions</a><a href="/careers" aria-current="page">Careers</a><a class="button button-small" href="/#contact">Let’s talk care <span aria-hidden="true">↗</span></a></nav>
+  </header>
+  <main id="main">
+    <section class="careers-hero section-wrap">
+      <p class="eyebrow"><span></span> CARE THAT COMES FROM THE HEART</p>
+      <h1>Make a difference.<br /><em>Feel at home.</em></h1>
+      <p>Join a team that believes compassion, connection, and dignity make all the difference. Help us bring comfort and independence to families throughout Delaware.</p>
+      <a class="button" href="#application">Start your application <span aria-hidden="true">↓</span></a>
+    </section>
+    <section class="careers-content section-wrap">
+      <article class="careers-about">
+        <p class="eyebrow">WORK WITH US</p>
+        <h2>Make everyday life<br />feel a little <em>brighter.</em></h2>
+        <p>Home Sweet Home Care provides non-medical support that helps people feel comfortable and connected at home. Caregiving opportunities may include companionship, assistance with daily routines, and support for families.</p>
+        <p>We welcome applicants with varied backgrounds and experience. Share your interests, qualifications, and availability so our team can review your application and reach out if there may be a fit.</p>
+        <h3>What happens next?</h3>
+        <ol class="application-steps">
+          <li><span>01</span><div><strong>Tell us about yourself</strong><p>Complete the application and optionally attach a PDF or DOCX resume.</p></div></li>
+          <li><span>02</span><div><strong>Our team reviews your information</strong><p>We consider your experience, qualifications, and availability.</p></div></li>
+          <li><span>03</span><div><strong>We may contact you</strong><p>If your application aligns with an opportunity, our team will be in touch about next steps.</p></div></li>
+        </ol>
+      </article>
+      <form id="employment-form" class="employment-form" enctype="multipart/form-data" novalidate>
+        <h2 id="application">Employment application</h2>
+        <p class="form-intro">Fields marked <span aria-hidden="true">*</span> are required.</p>
+        <fieldset>
+          <legend>Personal information</legend>
+          <div class="application-grid">
+            <label>First name <span>*</span><input name="firstName" autocomplete="given-name" maxlength="100" required /></label>
+            <label>Last name <span>*</span><input name="lastName" autocomplete="family-name" maxlength="100" required /></label>
+            <label>Email address <span>*</span><input name="email" type="email" autocomplete="email" maxlength="200" required /></label>
+            <label>Phone number <span>*</span><input name="phone" type="tel" autocomplete="tel" maxlength="30" required /></label>
+            <label>City <span>*</span><input name="city" autocomplete="address-level2" maxlength="100" required /></label>
+            <label>State <span>*</span><input name="state" autocomplete="address-level1" maxlength="50" value="Delaware" required /></label>
+            <label>ZIP code <span>*</span><input name="zipCode" inputmode="numeric" autocomplete="postal-code" maxlength="10" pattern="\d{5}(-\d{4})?" required /></label>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>Employment preferences</legend>
+          <div class="application-grid">
+            <label>Position interested in <span>*</span><select name="position" required><option value="">Select a position</option><option>Caregiver</option><option>Home Care Aide</option><option>Companion Caregiver</option><option>Certified Nursing Assistant (CNA)</option><option>Other</option></select></label>
+            <label>Employment preference <span>*</span><select name="employmentPreference" required><option value="">Select a preference</option><option>Full-time</option><option>Part-time</option><option>PRN / As needed</option><option>Flexible</option></select></label>
+            <label>Caregiving experience <span>*</span><select name="experience" required><option value="">Select an option</option><option>No experience</option><option>Less than one year</option><option>1–3 years</option><option>3–5 years</option><option>More than five years</option></select></label>
+            <label>Earliest available start date<input name="earliestStartDate" type="date" /></label>
+          </div>
+          <span class="group-label">Availability <span>*</span></span>
+          <div class="choice-grid">
+            <label><input type="checkbox" name="availability" value="Weekdays" /> Weekdays</label>
+            <label><input type="checkbox" name="availability" value="Weekends" /> Weekends</label>
+            <label><input type="checkbox" name="availability" value="Day shifts" /> Day shifts</label>
+            <label><input type="checkbox" name="availability" value="Evening shifts" /> Evening shifts</label>
+            <label><input type="checkbox" name="availability" value="Overnight shifts" /> Overnight shifts</label>
+            <label><input type="checkbox" name="availability" value="Holidays" /> Holidays</label>
+          </div>
+          <p class="field-help">Select at least one availability option.</p>
+        </fieldset>
+        <fieldset>
+          <legend>Qualifications</legend>
+          <div class="application-grid">
+            <label>Are you at least 18 years of age? <span>*</span><select name="ageOver18" required><option value="">Select</option><option>Yes</option><option>No</option></select></label>
+            <label>Are you legally authorized to work in the United States? <span>*</span><select name="authorizedToWork" required><option value="">Select</option><option>Yes</option><option>No</option></select></label>
+            <label>Do you have access to reliable transportation? <span>*</span><select name="reliableTransportation" required><option value="">Select</option><option>Yes</option><option>No</option></select></label>
+            <label>Do you hold current CPR certification? <span>*</span><select name="cprCertified" required><option value="">Select</option><option>Yes</option><option>No</option></select></label>
+            <label>Do you hold current First Aid certification? <span>*</span><select name="firstAidCertified" required><option value="">Select</option><option>Yes</option><option>No</option></select></label>
+            <label>Do you hold current CNA certification? <span>*</span><select name="cnaCertified" required><option value="">Select</option><option>Yes</option><option>No</option></select></label>
+            <label>Are you willing to complete legally required employment screening? <span>*</span><select name="willingToScreen" required><option value="">Select</option><option>Yes</option><option>No</option></select></label>
+          </div>
+          <p class="field-help">Your responses are collected for review and do not automatically determine an employment decision.</p>
+        </fieldset>
+        <fieldset>
+          <legend>Additional information</legend>
+          <label>Describe any previous caregiving experience<textarea name="caregivingExperience" maxlength="3000" rows="4"></textarea></label>
+          <label>Relevant skills or certifications<textarea name="skillsAndCertifications" maxlength="2000" rows="3"></textarea></label>
+          <label>Why are you interested in joining Home Sweet Home Care? <span>*</span><textarea name="interestStatement" maxlength="2000" rows="4" required></textarea></label>
+          <label>Additional comments<textarea name="additionalComments" maxlength="2000" rows="3"></textarea></label>
+        </fieldset>
+        <fieldset>
+          <legend>Resume (optional)</legend>
+          <label for="resume">Upload a resume</label>
+          <input id="resume" name="resume" type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" />
+          <p class="field-help">PDF or DOCX only; maximum file size 5 MB.</p>
+          <div class="resume-selection"><span id="resume-name" aria-live="polite">No file selected.</span><button id="remove-resume" class="text-link" type="button" hidden>Remove file</button></div>
+        </fieldset>
+        <fieldset>
+          <legend>Applicant acknowledgment</legend>
+          <p class="privacy-notice"><strong>Applicant privacy notice.</strong> We collect the contact information, employment preferences, qualifications, experience, and optional resume you provide to consider you for employment and contact you about opportunities. Access is restricted to authorized personnel involved in employment consideration. To ask about your application information, contact Home Sweet Home Care through the <a href="/#contact">contact form</a>. Please do not include Social Security numbers, medical records, driver's license numbers, citizenship documents, or other sensitive identification information.</p>
+          <label class="acknowledgment"><input type="checkbox" name="acknowledged" value="true" required /><span>I confirm that the information provided is accurate to the best of my knowledge; Home Sweet Home Care may contact me regarding employment opportunities; submitting this application does not guarantee employment; and I have reviewed the applicant privacy notice. <b>*</b></span></label>
+        </fieldset>
+        <div class="verification-field">
+          <span class="group-label">Quick verification <span>*</span></span>
+          <div id="employment-recaptcha"></div>
+          <button id="verification-retry" type="button" class="text-link" hidden>Retry verification</button>
+          <p id="verification-status" role="status" aria-live="polite"></p>
+        </div>
+        <button id="employment-submit" class="button" type="submit">Submit application <span aria-hidden="true">↗</span></button>
+        <p id="employment-status" role="status" aria-live="polite"></p>
+      </form>
+    </section>
+  </main>
+  <footer class="section-wrap"><a class="footer-brand" href="/">Home Sweet Home <span>Care</span></a><p>Comfort. Connection. A place to call home.</p><nav class="footer-links" aria-label="More information"><a href="/services.html">Services</a><a href="/scheduling.html">Scheduling</a><a href="/faq.html">FAQ</a><a href="/careers">Careers</a></nav><span>© <span id="year">2026</span> Home Sweet Home Care</span></footer>
+</body>
+</html>

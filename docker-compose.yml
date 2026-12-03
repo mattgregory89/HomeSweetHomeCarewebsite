@@ -9,6 +9,7 @@ services:
       - .env
     environment:
       DB_PATH: /app/data/collected-data.db
+      RESUME_STORAGE_PATH: /app/data/resumes
       PORT: 8080
     restart: unless-stopped
 
