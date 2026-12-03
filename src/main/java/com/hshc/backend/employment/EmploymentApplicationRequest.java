@@ -14,6 +14,8 @@ public record EmploymentApplicationRequest(
         @NotBlank @Size(max = 100) String firstName,
         @NotBlank @Size(max = 100) String lastName,
         @NotBlank @Email @Size(max = 200) String email,
+        @NotBlank @Pattern(regexp = "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$")
+        String idempotencyKey,
         @NotBlank @Pattern(regexp = "^[+()0-9 .-]{7,30}$", message = "Please enter a valid phone number.") String phone,
         @NotBlank @Size(max = 100) String city,
         @NotBlank @Size(max = 50) String state,

@@ -121,7 +121,7 @@ async function showEmploymentDetails(id) {
         const objectUrl = URL.createObjectURL(await resumeResponse.blob());
         const link = document.createElement('a');
         link.href = objectUrl;
-        link.download = data.resumeOriginalFilename.replace(/[\r\n\\/]/g, '_');
+        link.download = data.resumeOriginalFilename.replace(/[\u0000-\u001f\u007f-\u009f\\/]/g, '_');
         link.click();
         URL.revokeObjectURL(objectUrl);
       } catch (error) {
@@ -139,11 +139,15 @@ async function loadEmploymentApplications() {
   employmentStatus.className = 'status';
   employmentTableBody.replaceChildren();
   employmentDetails.hidden = true;
-  const parameters = new URLSearchParams();
-  if (employmentSearch.value.trim()) parameters.set('q', employmentSearch.value.trim());
-  if (employmentStatusFilter.value) parameters.set('status', employmentStatusFilter.value);
   try {
-    const response = await employmentRequest(`/api/admin/employment?${parameters.toString()}`);
+    const response = await employmentRequest('/api/admin/employment/search', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        query: employmentSearch.value.trim(),
+        status: employmentStatusFilter.value || null
+      })
+    });
     const rows = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(rows.message || 'Unable to load applications.');
     rows.forEach(application => {

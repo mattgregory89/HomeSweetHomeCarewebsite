@@ -1,8 +1,11 @@
 package com.hshc.backend;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.hshc.backend.employment.EmploymentApplication;
 import com.hshc.backend.employment.EmploymentApplicationRepository;
 import com.hshc.backend.employment.EmploymentApplicationStatus;
+import com.hshc.backend.employment.AdminAuthenticationRateLimiter;
+import com.hshc.backend.employment.AdminEmploymentController;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.junit.jupiter.api.AfterAll;
@@ -23,15 +26,18 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.web.servlet.MvcResult;
 
 import java.io.ByteArrayOutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.UUID;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -42,6 +48,7 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -67,6 +74,7 @@ class EmploymentApplicationTests {
     }
 
     @Autowired MockMvc mvc;
+    @Autowired ObjectMapper json;
     @Autowired EmploymentApplicationRepository repository;
     @Autowired RestTemplate recaptchaRestTemplate;
     @MockBean JavaMailSender mailSender;
@@ -105,14 +113,24 @@ class EmploymentApplicationTests {
     }
 
     private MockMultipartHttpServletRequestBuilder validApplication() {
-        return validApplication(null, null);
+        return validApplication(UUID.randomUUID().toString(), null, null);
     }
 
     private MockMultipartHttpServletRequestBuilder validApplication(String replacedName, String replacementValue) {
+        return validApplication(UUID.randomUUID().toString(), replacedName, replacementValue);
+    }
+
+    private MockMultipartHttpServletRequestBuilder validApplicationWithKey(String idempotencyKey) {
+        return validApplication(idempotencyKey, null, null);
+    }
+
+    private MockMultipartHttpServletRequestBuilder validApplication(
+            String idempotencyKey, String replacedName, String replacementValue) {
         MockMultipartHttpServletRequestBuilder request = multipart("/api/employment/apply");
         request.param("firstName", parameter("firstName", "Taylor", replacedName, replacementValue));
         request.param("lastName", parameter("lastName", "Example", replacedName, replacementValue));
         request.param("email", parameter("email", "Taylor.Example@example.test", replacedName, replacementValue));
+        request.param("idempotencyKey", idempotencyKey);
         request.param("phone", "302-555-0188");
         request.param("city", "Dover");
         request.param("state", "Delaware");
@@ -208,6 +226,15 @@ class EmploymentApplicationTests {
     }
 
     @Test
+    void malformedMultipartApplicationReturnsBadRequest() throws Exception {
+        mvc.perform(post("/api/employment/apply")
+                        .contentType(MediaType.MULTIPART_FORM_DATA)
+                        .content("not-a-valid-multipart-body"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").exists());
+    }
+
+    @Test
     void rejectsInvalidRecaptchaBeforeStoringAnything() throws Exception {
         expectVerification(false);
         long before = repository.count();
@@ -240,19 +267,28 @@ class EmploymentApplicationTests {
                 .andExpect(status().isCreated());
         EmploymentApplication saved = repository.findAllByOrderBySubmittedAtDesc().get(0);
         mvc.perform(get("/api/admin/employment")).andExpect(status().isUnauthorized());
-        mvc.perform(get("/api/admin/employment").header("X-Admin-Key", "test-admin-key"))
+        mvc.perform(get("/api/admin/employment")
+                        .header("X-Admin-Key", "test-admin-key-that-is-at-least-32-bytes-long"))
                 .andExpect(status().isOk()).andExpect(header().string("Cache-Control", containsString("no-store")))
                 .andExpect(jsonPath("$[0].applicationReference").exists());
-        mvc.perform(get("/api/admin/employment/" + saved.getId()).header("X-Admin-Key", "test-admin-key"))
+        mvc.perform(post("/api/admin/employment/search")
+                        .header("X-Admin-Key", "test-admin-key-that-is-at-least-32-bytes-long")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"query\":\"taylor.example@example.test\",\"status\":\"NEW\"}"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", containsString("no-store")))
+                .andExpect(jsonPath("$[0].email").doesNotExist());
+        mvc.perform(get("/api/admin/employment/" + saved.getId())
+                        .header("X-Admin-Key", "test-admin-key-that-is-at-least-32-bytes-long"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.email").value("taylor.example@example.test"));
         mvc.perform(patch("/api/admin/employment/" + saved.getId() + "/status")
-                        .header("X-Admin-Key", "test-admin-key")
+                        .header("X-Admin-Key", "test-admin-key-that-is-at-least-32-bytes-long")
                         .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"REVIEWED\"}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("REVIEWED"));
         mvc.perform(get("/api/admin/employment/" + saved.getId() + "/resume"))
                 .andExpect(status().isUnauthorized());
         mvc.perform(get("/api/admin/employment/" + saved.getId() + "/resume")
-                        .header("X-Admin-Key", "test-admin-key"))
+                        .header("X-Admin-Key", "test-admin-key-that-is-at-least-32-bytes-long"))
                 .andExpect(status().isOk())
                 .andExpect(header().string("Content-Disposition", containsString("attachment")))
                 .andExpect(header().string("X-Content-Type-Options", "nosniff"))
@@ -260,12 +296,66 @@ class EmploymentApplicationTests {
     }
 
     @Test
+    void retriesWithTheSameIdempotencyKeyReturnTheSavedReferenceWithoutResendingEmail() throws Exception {
+        expectVerification(true);
+        String key = UUID.randomUUID().toString();
+        long before = repository.count();
+
+        MvcResult first = mvc.perform(validApplicationWithKey(key))
+                .andExpect(status().isCreated())
+                .andReturn();
+        String reference = json.readTree(first.getResponse().getContentAsString())
+                .get("applicationReference").asText();
+
+        mvc.perform(validApplicationWithKey(key))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.applicationReference").value(reference));
+
+        assertEquals(before + 1, repository.count());
+        verify(mailSender, times(2)).send(any(SimpleMailMessage.class));
+    }
+
+    @Test
+    void rateLimitsRepeatedInvalidAdminKeys() throws Exception {
+        for (int attempt = 0; attempt < 5; attempt++) {
+            mvc.perform(get("/api/admin/employment")
+                            .header("X-Admin-Key", "invalid-key")
+                            .with(request -> {
+                                request.setRemoteAddr("192.0.2.55");
+                                return request;
+                            }))
+                    .andExpect(status().isUnauthorized());
+        }
+        mvc.perform(get("/api/admin/employment")
+                        .header("X-Admin-Key", "invalid-key")
+                        .with(request -> {
+                            request.setRemoteAddr("192.0.2.55");
+                            return request;
+                        }))
+                .andExpect(status().isTooManyRequests());
+    }
+
+    @Test
+    void refusesWeakConfiguredAdminApiKeys() {
+        assertThrows(IllegalStateException.class, () ->
+                new AdminEmploymentController(null, null, new AdminAuthenticationRateLimiter(), "weak-key"));
+    }
+
+    @Test
     void keepsStoredApplicationWhenMailDeliveryFails() throws Exception {
         expectVerification(true);
         doThrow(new MailSendException("mock SMTP failure")).when(mailSender).send(any(SimpleMailMessage.class));
+        String idempotencyKey = UUID.randomUUID().toString();
         long before = repository.count();
-        mvc.perform(validApplication()).andExpect(status().isCreated());
+        MvcResult first = mvc.perform(validApplicationWithKey(idempotencyKey))
+                .andExpect(status().isCreated()).andReturn();
+        String reference = json.readTree(first.getResponse().getContentAsString())
+                .get("applicationReference").asText();
+        mvc.perform(validApplicationWithKey(idempotencyKey))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.applicationReference").value(reference));
         assertEquals(before + 1, repository.count());
+        verify(mailSender, times(2)).send(any(SimpleMailMessage.class));
     }
 
     @Test

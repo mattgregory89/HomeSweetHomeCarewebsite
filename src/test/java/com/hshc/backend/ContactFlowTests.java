@@ -27,7 +27,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -72,16 +75,46 @@ class ContactFlowTests {
         expectVerification(true);
         long before = repository.count();
         mvc.perform(post("/api/collected-data").contentType("application/json")
-            .content(json.writeValueAsString(Map.of("fullName", "Test Visitor", "email", "visitor@example.com",
+            .content(json.writeValueAsString(Map.of("fullName", "Test Visitor", "email", "visitor@example.test",
                 "phone", "555-0100", "message", "Please discuss companionship.",
                 "recaptchaToken", "valid-google-token"))))
             .andExpect(status().isCreated()).andExpect(jsonPath("confirmationEmailSent").value(false))
             .andExpect(jsonPath("id").isNumber());
+        verify(mailSender, times(2)).send(any(SimpleMailMessage.class));
         assertEquals(before + 1, repository.count());
         mvc.perform(get("/api/admin/collected-data")).andExpect(status().isUnauthorized());
-        mvc.perform(get("/api/admin/collected-data").header("X-Admin-Key", "test-admin-key"))
-            .andExpect(status().isOk()).andExpect(jsonPath("$[0].email").value("visitor@example.com"));
+        mvc.perform(get("/api/admin/collected-data")
+                .header("X-Admin-Key", "test-admin-key-that-is-at-least-32-bytes-long"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$[0].email").value("visitor@example.test"));
         mvc.perform(get("/api/collected-data")).andExpect(status().is4xxClientError());
+    }
+
+    @Test
+    void sendsCustomerAndBusinessEmailsWithoutIncludingInquiryTextInCustomerMessage() throws Exception {
+        expectVerification(true);
+        doNothing().when(mailSender).send(any(SimpleMailMessage.class));
+
+        mvc.perform(post("/api/collected-data").contentType("application/json")
+                .content(json.writeValueAsString(Map.of("fullName", "Fictional Visitor",
+                        "email", "visitor@example.test", "phone", "555-0101",
+                        "message", "Confidential inquiry text", "recaptchaToken", "valid-google-token"))))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("confirmationEmailSent").value(true));
+
+        var messages = org.mockito.ArgumentCaptor.forClass(SimpleMailMessage.class);
+        verify(mailSender, times(2)).send(messages.capture());
+        SimpleMailMessage customer = messages.getAllValues().get(0);
+        SimpleMailMessage business = messages.getAllValues().get(1);
+        assertEquals("visitor@example.test", customer.getTo()[0]);
+        assertFalse(customer.getText().contains("Confidential inquiry text"));
+        assertEquals("employment-notifications@example.test", business.getTo()[0]);
+        assertEquals("records@example.test", business.getTo()[1]);
+        assertTrue(business.getSubject().contains("inquiry #"));
+        assertTrue(business.getText().contains("Inquiry reference: #"));
+        assertTrue(business.getText().contains("Fictional Visitor"));
+        assertTrue(business.getText().contains("visitor@example.test"));
+        assertTrue(business.getText().contains("555-0101"));
+        assertTrue(business.getText().contains("admin dashboard"));
     }
 
     @Test
@@ -89,7 +122,7 @@ class ContactFlowTests {
         expectVerification(false);
         long before = repository.count();
         mvc.perform(post("/api/collected-data").contentType("application/json")
-            .content(json.writeValueAsString(Map.of("fullName", "Test", "email", "test@example.com", "message", "Hello",
+            .content(json.writeValueAsString(Map.of("fullName", "Test", "email", "test@example.test", "message", "Hello",
                 "recaptchaToken", "invalid"))))
             .andExpect(status().isBadRequest()).andExpect(jsonPath("message").exists());
         mvc.perform(post("/api/collected-data").contentType("application/json").content("{"))
@@ -124,7 +157,7 @@ class ContactFlowTests {
             .andRespond(withServerError());
         long before = repository.count();
         mvc.perform(post("/api/collected-data").contentType("application/json")
-            .content(json.writeValueAsString(Map.of("fullName", "Test", "email", "test@example.com",
+            .content(json.writeValueAsString(Map.of("fullName", "Test", "email", "test@example.test",
                 "message", "Hello", "recaptchaToken", "token"))))
             .andExpect(status().isServiceUnavailable()).andExpect(jsonPath("message").exists());
         assertEquals(before, repository.count());

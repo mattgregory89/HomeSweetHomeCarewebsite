@@ -15,9 +15,9 @@ public class CollectedDataService {
     private final EmailValidationService emailValidationService;
 
     public CollectedDataService(CollectedDataRepository repository,
-                                ConfirmationEmailService confirmationEmailService,
-                                RecaptchaService recaptchaService,
-                                EmailValidationService emailValidationService) {
+            ConfirmationEmailService confirmationEmailService,
+            RecaptchaService recaptchaService,
+            EmailValidationService emailValidationService) {
         this.repository = repository;
         this.confirmationEmailService = confirmationEmailService;
         this.recaptchaService = recaptchaService;
@@ -26,7 +26,8 @@ public class CollectedDataService {
 
     public CollectedDataSubmissionResult save(CollectedDataRequest request) {
         if (!recaptchaService.isValid(request.recaptchaToken())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Please complete reCAPTCHA again and resend your message.");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Please complete reCAPTCHA again and resend your message.");
         }
 
         String normalizedEmail = request.email().trim();
@@ -42,6 +43,9 @@ public class CollectedDataService {
         CollectedData saved = repository.save(data);
 
         boolean emailSent = confirmationEmailService.sendConfirmation(saved);
+
+        confirmationEmailService.sendBusinessNotification(saved);
+
         return new CollectedDataSubmissionResult(saved, emailSent);
     }
 

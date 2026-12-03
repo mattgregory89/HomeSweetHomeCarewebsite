@@ -8,8 +8,30 @@ const resumeInput = document.querySelector('#resume');
 const resumeName = document.querySelector('#resume-name');
 const removeResumeButton = document.querySelector('#remove-resume');
 const submitButton = document.querySelector('#employment-submit');
+const idempotencyKeyInput = applicationForm.elements.idempotencyKey;
+const availabilityInputs = [...applicationForm.querySelectorAll('input[name="availability"]')];
+const primaryAvailabilityInput = availabilityInputs[0];
 let recaptchaWidgetId = null;
 let recaptchaScriptPromise;
+
+function newIdempotencyKey() {
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = [...bytes].map(value => value.toString(16).padStart(2, '0')).join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+function updateAvailabilityValidity() {
+  primaryAvailabilityInput.setCustomValidity(
+    availabilityInputs.some(input => input.checked) ? '' : 'Select at least one availability option.'
+  );
+}
+
+idempotencyKeyInput.value = newIdempotencyKey();
+availabilityInputs.forEach(input => input.addEventListener('change', updateAvailabilityValidity));
+updateAvailabilityValidity();
 
 function closeMenu() {
   menuToggle.setAttribute('aria-expanded', 'false');
@@ -121,10 +143,7 @@ applicationForm.addEventListener('submit', async event => {
   applicationStatus.textContent = '';
   applicationStatus.className = '';
 
-  const availability = applicationForm.querySelectorAll('input[name="availability"]:checked');
-  applicationForm.querySelector('input[name="availability"]').setCustomValidity(
-    availability.length ? '' : 'Select at least one availability option.'
-  );
+  updateAvailabilityValidity();
   if (!applicationForm.reportValidity()) return;
 
   const token = recaptchaWidgetId !== null ? window.grecaptcha.getResponse(recaptchaWidgetId) : '';
@@ -149,6 +168,8 @@ applicationForm.addEventListener('submit', async event => {
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.message || 'We could not submit your application. Please try again.');
     applicationForm.reset();
+    idempotencyKeyInput.value = newIdempotencyKey();
+    updateAvailabilityValidity();
     updateResumeSelection();
     applicationStatus.className = 'success';
     applicationStatus.textContent = `Thank you. Your application was received. Reference: ${data.applicationReference}.`;

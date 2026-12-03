@@ -31,6 +31,9 @@ public class EmploymentApplication {
     @Column(nullable = false, length = 200)
     private String email;
 
+    @Column(length = 36, unique = true)
+    private String idempotencyKey;
+
     @Column(nullable = false, length = 30)
     private String phone;
 
@@ -135,6 +138,8 @@ public class EmploymentApplication {
     public void setLastName(String lastName) { this.lastName = lastName; }
     public String getEmail() { return email; }
     public void setEmail(String email) { this.email = email; }
+    public String getIdempotencyKey() { return idempotencyKey; }
+    public void setIdempotencyKey(String idempotencyKey) { this.idempotencyKey = idempotencyKey; }
     public String getPhone() { return phone; }
     public void setPhone(String phone) { this.phone = phone; }
     public String getCity() { return city; }

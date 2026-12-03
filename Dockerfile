@@ -32,4 +32,4 @@ ENV DB_PATH=/app/data/collected-data.db \
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
     CMD curl --fail --silent http://localhost:${PORT}/api/recaptcha/config >/dev/null || exit 1
 
-ENTRYPOINT ["sh", "-c", "mkdir -p /app/data/resumes && chown -R app:app /app/data && exec gosu app java -jar /app/app.jar"]
+ENTRYPOINT ["sh", "-c", "mkdir -p /app/data/resumes && chown -R app:app /app/data && chmod 700 /app/data /app/data/resumes && if [ -f /app/data/collected-data.db ]; then chmod 600 /app/data/collected-data.db; fi && umask 077 && exec gosu app java -jar /app/app.jar"]

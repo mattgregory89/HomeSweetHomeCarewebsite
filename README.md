@@ -62,16 +62,16 @@ Required header: `X-Admin-Key`
 ### Employment applications
 
 - `POST /api/employment/apply` accepts `multipart/form-data` application fields, a required `recaptchaToken`, and an optional `resume` file. A successful response contains only an application reference and a confirmation message.
-- `GET /api/admin/employment` lists applications; optional `status` and `q` query parameters filter results.
+- `GET /api/admin/employment` lists applications; optional `status` filters results. `POST /api/admin/employment/search` accepts search text and an optional status in its authenticated JSON body, keeping applicant names and email addresses out of URL query strings.
 - `GET /api/admin/employment/{id}` returns application details.
 - `PATCH /api/admin/employment/{id}/status` accepts `{"status":"REVIEWED"}`. Allowed statuses: `NEW`, `REVIEWED`, `INTERVIEW_SCHEDULED`, `HIRED`, `NOT_SELECTED`, and `WITHDRAWN`.
 - `GET /api/admin/employment/{id}/resume` downloads an attached resume as a private attachment.
 
 All employment administration endpoints require the `X-Admin-Key` header and return no-store responses. The key must be configured server-side as `ADMIN_API_KEY`; the admin page asks for it at runtime and does not put it in a URL or browser storage. The existing single shared-key approach has no user accounts or per-person audit trail, so restrict and rotate the key and use HTTPS.
 
-Resume uploads are optional and limited to 5 MB, PDF or DOCX. The server verifies the PDF structure using PDFBox and checks DOCX ZIP/XML structure, bounds unpacked data, rejects path traversal, and blocks common active-content constructs. Resume storage uses generated UUID filenames and is outside static resources. The applicant's original filename is metadata only. Files are downloaded only after admin authentication with attachment and `nosniff` headers.
+Resume uploads are optional and limited to 5 MB, PDF or DOCX. PDF parsing uses a 32 MB in-memory scratch limit and rejects encrypted, active-content, empty, and over-500-page documents. DOCX archives are checked through their central directory; entry count and expanded size are capped, XML parsing disables external entities, and all package relationship files are rejected if they reference external or active content. Macro-enabled content, embedded packages, executable-like parts, traversal names, control characters, and filenames longer than 255 characters are rejected. The application does not extract uploaded archives. Files use generated UUID names in a private directory; files are owner-readable/writable only. Downloads do not follow symbolic links and are sent only after admin authentication with `attachment`, `nosniff`, and `no-store` headers.
 
-Validation is not antivirus scanning and cannot guarantee a resume is malware-free. Uploaded files should only be opened by authorized personnel using current, protected software. Application-level resume encryption and malware scanning are not implemented.
+These checks are not antivirus scanning and cannot guarantee that a resume is malware-free. No paid scanner, background scanner, or resource-intensive scanner service is installed. Safe administrator workflow: download only from a managed, patched workstation using the authenticated admin page; save the file into a restricted quarantine folder; scan locally with the organization's current endpoint protection (for example Microsoft Defender or macOS XProtect) before opening; do not upload applicant documents to public scanning services; do not enable macros; and do not open files that the scanner flags. Record and escalate suspicious files under the organization's incident process. Application-level resume encryption and automated quarantine/scanning are not implemented.
 
 ## Configuration
 
@@ -103,13 +103,12 @@ mkdir -p data/resumes
 mvn spring-boot:run
 ```
 
-Set the environment variables above for reCAPTCHA and SMTP as needed. Do not copy production secrets into a local `.env` or test configuration. The application adds an `employment_applications` table through Hibernate's additive `ddl-auto=update`; existing `collected_data` records are not rewritten. Tests use an in-memory SQLite database, temporary resume directories, mocked SMTP, and a mocked reCAPTCHA HTTP endpoint.
+Set the environment variables above for reCAPTCHA and SMTP as needed. Do not copy production secrets into a local `.env` or test configuration. The application adds an `employment_applications` table through Hibernate's additive `ddl-auto=update`; existing `collected_data` records are not rewritten. Most tests use in-memory SQLite and temporary resume directories. A dedicated compatibility test creates a disposable SQLite file with an existing `collected_data` schema and record before starting the application, then verifies contact submissions, employment persistence/status updates, integrity, and persistence after a second application context starts. SMTP is mocked and reCAPTCHA HTTP calls use a mock server; tests do not send real emails or contact Google.
 
 Run all tests and create the packaged application:
 
 ```bash
-mvn clean test
-mvn clean package
+mvn clean verify
 ```
 
 The package includes the careers HTML, CSS, and JavaScript from `src/main/resources/static/`.
@@ -125,7 +124,23 @@ The package includes the careers HTML, CSS, and JavaScript from `src/main/resour
 mvn clean verify
 ```
 
-Tests use a separate in-memory SQLite database and cover static resources, verified submissions, email failure, invalid requests, and admin access. Use Java 17 for the verified build. The Care Assistant uses local keyword matching; it does not call an AI service.
+Tests cover static resources, both contact email notifications, email failure, duplicate submissions, invalid requests, resume parsing/storage protections, admin access/rate limiting, and the SQLite compatibility fixture. Use Java 17 for the verified build. The Care Assistant uses local keyword matching; it does not call an AI service.
+
+## Pre-merge security review status
+
+The dependency set was updated without moving to a new Spring Boot major: Spring Boot `3.5.16`, PDFBox `3.0.8`, and SQLite JDBC `3.54.1.0`. Spring Boot's managed Tomcat, Jackson, and Log4j versions are overridden to `10.1.62`, `2.21.7`, and `2.25.5`, respectively, to address advisories found in the prior resolved versions.
+
+On 2026-12-02, the OSV vulnerability API was queried for all 73 resolved runtime Maven artifacts; all queries succeeded. It reported two remaining Spring Framework advisories for Spring MVC `6.2.19`: GHSA-j9f9-w8pj-32f8 (SSE fragment rendering) and GHSA-pc63-qcmh-9cmg (`XsltView` path limitation). The application does not use either feature, but the advisories affect this resolved version. The Spring team identifies `6.2.19` as the last OSS release of that line; the fixes are in Spring Framework `7.0.9`. Spring Boot `3.5.16` is also the last OSS release of its generation. Therefore, this branch must not be described as fully dependency-secure or production-ready: before production deployment, either complete and verify a supported Spring Boot 4.x migration or obtain an approved supported patch from the Spring vendor. The project does not enable GitHub Dependabot alerts. Apache PDFBox's security page states CVE-2026-23907 and CVE-2026-33929 affect its example extraction utility rather than the core library; the project nevertheless uses fixed release `3.0.8`. No OSV advisory was returned for the updated PDFBox or SQLite JDBC versions.
+
+Employment admin search sends names and email search text in an authenticated `POST` body, not a URL. Applicant fields are rendered with `textContent`. Admin responses use `Cache-Control: no-store`; a configured admin key shorter than 32 UTF-8 bytes prevents application startup. Failed employment-admin authentication is limited to five attempts per source address per minute, with bounded in-memory tracking. This limiter resets on restart and is per application instance; deployments with multiple instances or a proxy that hides client addresses should also enforce rate limits at the trusted edge.
+
+SQLite schema changes use additive Hibernate `update`: the `employment_applications` table is created as needed, and the idempotency key is nullable for compatibility with any pre-existing employment rows. The migration test uses only a generated temporary database and never accesses the production database.
+
+## Production backup, merge, and rollback
+
+Before any approved deployment, take and verify a coordinated backup of `/app/data/collected-data.db` and `/app/data/resumes/`. Quiesce writes or use a SQLite-consistent backup/snapshot mechanism, include the database and resume directory from the same point in time, restrict backup access, and perform a restore test. Do not restore only one of these: the database stores references to resume files. Keep the existing Railway volume attached; never substitute an empty volume during a rollback.
+
+After explicit approval, merge through a reviewed pull request only after CI, database backup, Railway environment-variable review, and manual browser checks pass. Roll back by redeploying the previously approved image while preserving the database and resume volume. Do not delete the new table, idempotency column, or uploaded files during rollback; the previous application can ignore additive schema elements, and removing them would risk data loss. Back up both data stores before any manual schema or volume operation.
 
 ## Set up reCAPTCHA
 

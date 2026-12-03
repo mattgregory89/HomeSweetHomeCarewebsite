@@ -6,6 +6,7 @@ import jakarta.mail.internet.AddressException;
 import jakarta.mail.internet.InternetAddress;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
@@ -17,6 +18,7 @@ import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.UUID;
 
 @Service
 public class EmploymentApplicationService {
@@ -53,6 +55,10 @@ public class EmploymentApplicationService {
 
     public String submit(EmploymentApplicationRequest request, MultipartFile resume) {
         validateValues(request);
+        EmploymentApplication existing = repository.findByIdempotencyKey(request.idempotencyKey()).orElse(null);
+        if (existing != null) {
+            return reference(existing.getId());
+        }
         if (!recaptchaService.isValid(request.recaptchaToken())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "Please complete reCAPTCHA again before submitting your application.");
@@ -75,6 +81,13 @@ public class EmploymentApplicationService {
         } catch (RuntimeException ex) {
             if (storedResume != null) {
                 resumeStorageService.deleteStored(storedResume.identifier());
+            }
+            if (ex instanceof DataIntegrityViolationException) {
+                EmploymentApplication concurrentSubmission =
+                        repository.findByIdempotencyKey(request.idempotencyKey()).orElse(null);
+                if (concurrentSubmission != null) {
+                    return reference(concurrentSubmission.getId());
+                }
             }
             if (ex instanceof ResponseStatusException responseStatusException) {
                 throw responseStatusException;
@@ -113,6 +126,14 @@ public class EmploymentApplicationService {
     }
 
     private void validateValues(EmploymentApplicationRequest request) {
+        try {
+            UUID key = UUID.fromString(request.idempotencyKey());
+            if (key.version() != 4 || !key.toString().equalsIgnoreCase(request.idempotencyKey())) {
+                throw new IllegalArgumentException("Invalid idempotency key.");
+            }
+        } catch (RuntimeException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Please refresh the application and try again.");
+        }
         String normalizedEmail = request.email() == null ? "" : request.email().trim();
         if (!emailValidationService.isValid(normalizedEmail)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Please enter a valid email address.");
@@ -156,6 +177,7 @@ public class EmploymentApplicationService {
         application.setFirstName(request.firstName().trim());
         application.setLastName(request.lastName().trim());
         application.setEmail(request.email().trim().toLowerCase(Locale.ROOT));
+        application.setIdempotencyKey(request.idempotencyKey());
         application.setPhone(request.phone().trim());
         application.setCity(request.city().trim());
         application.setState(request.state().trim());
